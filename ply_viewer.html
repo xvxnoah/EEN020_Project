@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PLY Point Cloud Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a1a;
+            color: #ffffff;
+            overflow: hidden;
+        }
+
+        #container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        #header {
+            background: #2d2d2d;
+            padding: 1rem;
+            border-bottom: 1px solid #444;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        #header .filename {
+            color: #888;
+            margin-left: 1rem;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        button,
+        .file-button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-size: 0.875rem;
+            transition: background 0.2s;
+        }
+
+        button:hover,
+        .file-button:hover {
+            background: #2563eb;
+        }
+
+        .file-button {
+            display: inline-block;
+        }
+
+        .file-button input {
+            display: none;
+        }
+
+        .btn-green {
+            background: #10b981;
+        }
+
+        .btn-green:hover {
+            background: #059669;
+        }
+
+        .btn-purple {
+            background: #8b5cf6;
+        }
+
+        .btn-purple:hover {
+            background: #7c3aed;
+        }
+
+        #main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        #viewer {
+            flex: 1;
+            position: relative;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+        }
+
+        #reference-image {
+            position: absolute;
+            bottom: 1rem;
+            left: 1rem;
+            width: 320px;
+            background: #2d2d2d;
+            border: 2px solid #444;
+            border-radius: 0.5rem;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            display: none;
+        }
+
+        #reference-image.visible {
+            display: block;
+        }
+
+        #reference-image .header {
+            background: #383838;
+            padding: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #reference-image .close {
+            cursor: pointer;
+            font-size: 1.5rem;
+            line-height: 1;
+            color: #888;
+        }
+
+        #reference-image .close:hover {
+            color: #fff;
+        }
+
+        #reference-image img {
+            width: 100%;
+            display: block;
+        }
+
+        #controls {
+            width: 320px;
+            background: #2d2d2d;
+            border-left: 1px solid #444;
+            padding: 1rem;
+            overflow-y: auto;
+        }
+
+        .control-section {
+            margin-bottom: 1.5rem;
+        }
+
+        .control-section h3 {
+            font-size: 1rem;
+            margin-bottom: 0.75rem;
+            color: #888;
+        }
+
+        .stat-box {
+            background: #1a1a1a;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 0.5rem 0;
+            font-size: 0.875rem;
+        }
+
+        .stat-label {
+            color: #888;
+        }
+
+        .slider-control {
+            margin: 1rem 0;
+        }
+
+        .slider-control label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 0.875rem;
+            color: #888;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 4px;
+            background: #444;
+            border-radius: 2px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #3b82f6;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .checkbox-control {
+            display: flex;
+            align-items: center;
+            margin: 0.5rem 0;
+            cursor: pointer;
+        }
+
+        .checkbox-control input {
+            margin-right: 0.5rem;
+        }
+
+        .color-picker {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+
+        .color-option {
+            width: 3rem;
+            height: 3rem;
+            border-radius: 0.5rem;
+            border: 2px solid #444;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .color-option.active {
+            border-color: #3b82f6;
+            transform: scale(1.1);
+        }
+
+        .instructions {
+            margin-top: 1.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid #444;
+        }
+
+        .instructions p {
+            margin: 0.5rem 0;
+            font-size: 0.875rem;
+            color: #888;
+        }
+
+        .instructions .key {
+            color: #fff;
+        }
+
+        #empty-state {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            pointer-events: none;
+        }
+
+        #empty-state svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 1rem;
+            opacity: 0.3;
+        }
+
+        #empty-state p {
+            color: #888;
+            font-size: 1.125rem;
+        }
+
+        #empty-state .hint {
+            font-size: 0.875rem;
+            margin-top: 0.5rem;
+        }
+
+        #error {
+            position: absolute;
+            top: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #dc2626;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            display: none;
+        }
+
+        #error.visible {
+            display: block;
+        }
+
+        .full-width-btn {
+            width: 100%;
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="container">
+        <div id="header">
+            <div style="display: flex; align-items: center;">
+                <h1>PLY Point Cloud Viewer</h1>
+                <span id="filename" class="filename"></span>
+            </div>
+            <div class="button-group">
+                <label class="file-button">
+                    Load PLY
+                    <input type="file" id="plyFile" accept=".ply">
+                </label>
+                <label class="file-button btn-green">
+                    Cameras
+                    <input type="file" id="cameraFile" accept=".txt,.csv">
+                </label>
+                <label class="file-button btn-purple">
+                    Image
+                    <input type="file" id="imageFile" accept="image/*">
+                </label>
+                <button id="screenshotBtn" class="file-button" style="background: #f59e0b;">📷 Screenshot</button>
+            </div>
+        </div>
+
+        <div id="main">
+            <div id="viewer">
+                <div id="canvas-container"></div>
+                <div id="empty-state">
+                    <svg fill="currentColor" viewBox="0 0 20 20">
+                        <path
+                            d="M2 6a2 2 0 012-2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zM14.553 7.106A1 1 0 0014 8v4a1 1 0 00.553.894l2 1A1 1 0 0018 13V7a1 1 0 00-1.447-.894l-2 1z" />
+                    </svg>
+                    <p>Load a .ply file to begin</p>
+                    <p class="hint">Drag to rotate • Shift+Drag to pan • Scroll to zoom</p>
+                </div>
+                <div id="error"></div>
+                <div id="reference-image">
+                    <div class="header">
+                        <span style="font-size: 0.875rem; font-weight: 600;">Reference Image</span>
+                        <span class="close" id="closeImage">×</span>
+                    </div>
+                    <img id="refImage" src="" alt="Reference">
+                </div>
+            </div>
+
+            <div id="controls">
+                <div class="control-section">
+                    <h3>Controls</h3>
+                </div>
+
+                <div id="statsBox" class="stat-box" style="display: none;">
+                    <h3 style="margin-bottom: 0.5rem;">Model Info</h3>
+                    <div class="stat-row">
+                        <span class="stat-label">Vertices:</span>
+                        <span id="statVertices">-</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">File Size:</span>
+                        <span id="statSize">-</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Bounds:</span>
+                        <span id="statBounds">-</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Colors:</span>
+                        <span id="statColors">-</span>
+                    </div>
+                </div>
+
+                <div id="cameraBox" class="stat-box" style="display: none;">
+                    <h3 style="margin-bottom: 0.5rem;">Camera Data</h3>
+                    <div class="stat-row">
+                        <span class="stat-label">Loaded Cameras:</span>
+                        <span id="statCameras">-</span>
+                    </div>
+                    <div style="margin: 0.75rem 0;">
+                        <label style="display: block; margin-bottom: 0.5rem; font-size: 0.875rem; color: #888;">Select
+                            Camera:</label>
+                        <select id="cameraSelector"
+                            style="width: 100%; padding: 0.5rem; background: #1a1a1a; color: white; border: 1px solid #444; border-radius: 0.375rem; font-size: 0.875rem;">
+                        </select>
+                    </div>
+                    <button id="alignCamera" class="full-width-btn btn-green">Align to Selected Camera</button>
+                    <button id="tourCameras" class="full-width-btn btn-purple" style="margin-top: 0.5rem;">Tour All
+                        Cameras</button>
+                </div>
+
+                <div class="control-section">
+                    <button id="resetCamera" class="full-width-btn">Reset Camera</button>
+                </div>
+
+                <div class="slider-control">
+                    <label>Point Size: <span id="pointSizeValue">0.5</span></label>
+                    <input type="range" id="pointSize" min="0.1" max="5" value="0.5" step="0.1">
+                </div>
+
+                <div class="slider-control">
+                    <label>Background Color</label>
+                    <div class="color-picker">
+                        <div class="color-option active" data-color="#1a1a1a" style="background: #1a1a1a;"></div>
+                        <div class="color-option" data-color="#ffffff" style="background: #ffffff;"></div>
+                        <div class="color-option" data-color="#2c3e50" style="background: #2c3e50;"></div>
+                        <div class="color-option" data-color="#34495e" style="background: #34495e;"></div>
+                    </div>
+                </div>
+
+                <div class="control-section">
+                    <label class="checkbox-control">
+                        <input type="checkbox" id="showGrid" checked>
+                        <span>Show Grid</span>
+                    </label>
+                    <label class="checkbox-control">
+                        <input type="checkbox" id="showAxes" checked>
+                        <span>Show Axes</span>
+                    </label>
+                    <label class="checkbox-control" id="showCamerasControl" style="display: none;">
+                        <input type="checkbox" id="showCameras" checked>
+                        <span>Show Cameras</span>
+                    </label>
+                </div>
+
+                <div class="instructions">
+                    <h3>Navigation</h3>
+                    <p><span class="key">Left Click + Drag:</span> Rotate</p>
+                    <p><span class="key">Shift + Drag:</span> Pan</p>
+                    <p><span class="key">Mouse Wheel:</span> Zoom</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        let scene, camera, renderer, pointCloud, controls;
+        let cameraFrustums = [];
+        let cameraData = null;
+        let gridHelper, axesHelper;
+        let isAnimating = false;
+        let animationCancelRequested = false;
+        let modelCenter = new THREE.Vector3(); // Track point cloud center offset
+
+        // Initialize Three.js scene
+        function initScene() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color('#1a1a1a');
+
+            camera = new THREE.PerspectiveCamera(
+                60,
+                container.clientWidth / container.clientHeight,
+                0.1,
+                10000
+            );
+            camera.position.set(5, 5, 5);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(10, 10, 10);
+            scene.add(directionalLight);
+
+            // Grid and axes
+            gridHelper = new THREE.GridHelper(20, 20, 0x444444, 0x222222);
+            scene.add(gridHelper);
+
+            axesHelper = new THREE.AxesHelper(5);
+            scene.add(axesHelper);
+
+            // Controls
+            controls = {
+                isDragging: false,
+                previousMousePosition: { x: 0, y: 0 },
+                rotationSpeed: 0.005,
+                zoomSpeed: 0.1,
+                panSpeed: 0.01
+            };
+
+            setupMouseControls();
+            animate();
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function setupMouseControls() {
+            const canvas = renderer.domElement;
+
+            canvas.addEventListener('mousedown', (e) => {
+                controls.isDragging = true;
+                controls.previousMousePosition = { x: e.clientX, y: e.clientY };
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                if (!controls.isDragging) return;
+
+                const deltaX = e.clientX - controls.previousMousePosition.x;
+                const deltaY = e.clientY - controls.previousMousePosition.y;
+
+                if (e.shiftKey) {
+                    // Pan
+                    const right = new THREE.Vector3();
+                    const up = new THREE.Vector3(0, 1, 0);
+                    camera.getWorldDirection(right);
+                    right.cross(up).normalize();
+
+                    camera.position.addScaledVector(right, -deltaX * controls.panSpeed);
+                    camera.position.addScaledVector(up, deltaY * controls.panSpeed);
+                } else {
+                    // Rotate
+                    const center = new THREE.Vector3(0, 0, 0);
+                    const offset = camera.position.clone().sub(center);
+
+                    const spherical = new THREE.Spherical();
+                    spherical.setFromVector3(offset);
+
+                    spherical.theta -= deltaX * controls.rotationSpeed;
+                    spherical.phi -= deltaY * controls.rotationSpeed;
+                    spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, spherical.phi));
+
+                    offset.setFromSpherical(spherical);
+                    camera.position.copy(center).add(offset);
+                    camera.lookAt(center);
+                }
+
+                controls.previousMousePosition = { x: e.clientX, y: e.clientY };
+            });
+
+            canvas.addEventListener('mouseup', () => {
+                controls.isDragging = false;
+            });
+
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY * controls.zoomSpeed;
+                const direction = camera.position.clone().normalize();
+                camera.position.addScaledVector(direction, delta);
+            }, { passive: false });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        // Parse PLY file
+        function parsePLY(text) {
+            const lines = text.split('\n');
+            let vertexCount = 0;
+            let hasColor = false;
+            let colorStart = -1;
+            let currentLine = 0;
+            const properties = [];
+
+            // Parse header
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].trim();
+
+                if (line.startsWith('element vertex')) {
+                    vertexCount = parseInt(line.split(' ')[2]);
+                }
+
+                if (line.startsWith('property')) {
+                    const parts = line.split(/\s+/);
+                    const propName = parts[parts.length - 1];
+                    properties.push(propName);
+
+                    if (propName === 'red' || propName === 'r' || propName.includes('red')) {
+                        hasColor = true;
+                        colorStart = properties.length - 1;
+                    }
+                }
+
+                if (line === 'end_header') {
+                    currentLine = i + 1;
+                    break;
+                }
+            }
+
+            // Parse vertices
+            const positions = [];
+            const colors = [];
+            let minZ = Infinity, maxZ = -Infinity;
+
+            for (let i = currentLine; i < currentLine + vertexCount && i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+
+                const values = line.split(/\s+/).map(v => parseFloat(v));
+                if (values.length >= 3) {
+                    // Negate X and Y for correct orientation (OpenCV->Graphics + mirror fix)
+                    const x = -values[0], y = -values[1], z = values[2];
+                    positions.push(x, y, z);
+                    minZ = Math.min(minZ, z);
+                    maxZ = Math.max(maxZ, z);
+
+                    if (hasColor && colorStart >= 0 && values.length >= colorStart + 3) {
+                        const r = values[colorStart];
+                        const g = values[colorStart + 1];
+                        const b = values[colorStart + 2];
+
+                        if (r > 1 || g > 1 || b > 1) {
+                            colors.push(r / 255, g / 255, b / 255);
+                        } else {
+                            colors.push(r, g, b);
+                        }
+                    }
+                }
+            }
+
+            // Apply gradient if no colors
+            if (colors.length === 0) {
+                for (let i = 0; i < positions.length / 3; i++) {
+                    const z = positions[i * 3 + 2];
+                    const t = (z - minZ) / (maxZ - minZ || 1);
+                    if (t < 0.5) {
+                        colors.push(0, t * 2, 1 - t * 2);
+                    } else {
+                        colors.push((t - 0.5) * 2, 1 - (t - 0.5) * 2, 0);
+                    }
+                }
+            }
+
+            return { positions, colors, vertexCount, hasColor };
+        }
+
+        // Load PLY file
+        document.getElementById('plyFile').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            try {
+                const text = await file.text();
+                const { positions, colors, vertexCount, hasColor } = parsePLY(text);
+
+                // Remove old point cloud
+                if (pointCloud) {
+                    scene.remove(pointCloud);
+                    pointCloud.geometry.dispose();
+                    pointCloud.material.dispose();
+                }
+
+                // Create new point cloud
+                const geometry = new THREE.BufferGeometry();
+                geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+                geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+                geometry.computeBoundingSphere();
+
+                const material = new THREE.PointsMaterial({
+                    size: parseFloat(document.getElementById('pointSize').value) / 100,
+                    vertexColors: true,
+                    sizeAttenuation: true
+                });
+
+                pointCloud = new THREE.Points(geometry, material);
+                scene.add(pointCloud);
+
+                // Save the center so we can offset cameras later
+                modelCenter.copy(geometry.boundingSphere.center);
+
+                // Center the point cloud at (0,0,0)
+                const radius = geometry.boundingSphere.radius;
+                pointCloud.position.sub(modelCenter);
+
+                const distance = radius * 2.5;
+                camera.position.set(distance, distance * 0.5, distance);
+                camera.lookAt(0, 0, 0);
+
+                // Update UI
+                document.getElementById('filename').textContent = '• ' + file.name;
+                document.getElementById('empty-state').style.display = 'none';
+                document.getElementById('statsBox').style.display = 'block';
+                document.getElementById('statVertices').textContent = vertexCount.toLocaleString();
+                document.getElementById('statSize').textContent = (file.size / 1024).toFixed(2) + ' KB';
+                document.getElementById('statBounds').textContent = radius.toFixed(2) + ' units';
+                document.getElementById('statColors').textContent = hasColor ? 'Yes' : 'No (gradient)';
+
+            } catch (err) {
+                showError('Failed to load PLY: ' + err.message);
+            }
+        });
+
+        // Camera file upload
+        document.getElementById('cameraFile').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            try {
+                const text = await file.text();
+                cameraData = parseCameraData(text);
+
+                if (cameraData.length === 0) {
+                    showError('No valid camera data found');
+                    return;
+                }
+
+                // Remove old frustums
+                cameraFrustums.forEach(f => {
+                    scene.remove(f);
+                    f.traverse(obj => {
+                        if (obj.geometry) obj.geometry.dispose();
+                        if (obj.material) obj.material.dispose();
+                    });
+                });
+                cameraFrustums = [];
+
+                // Add new frustums
+                const scale = pointCloud ? pointCloud.geometry.boundingSphere.radius * 0.1 : 1;
+                cameraData.forEach((cam, idx) => {
+                    const color = idx === 0 ? 0x00ff00 : 0xff9900;
+                    const frustum = createCameraFrustum(cam.R, cam.T, scale, color);
+                    scene.add(frustum);
+                    cameraFrustums.push(frustum);
+                });
+
+                document.getElementById('cameraBox').style.display = 'block';
+                document.getElementById('statCameras').textContent = cameraData.length;
+                document.getElementById('showCamerasControl').style.display = 'block';
+
+                // Populate camera selector
+                const selector = document.getElementById('cameraSelector');
+                selector.innerHTML = '';
+                cameraData.forEach((cam, idx) => {
+                    const option = document.createElement('option');
+                    option.value = idx;
+                    option.textContent = `Camera ${cam.id} ${idx === 0 ? '(First)' : ''}`;
+                    selector.appendChild(option);
+                });
+
+            } catch (err) {
+                showError('Failed to load cameras: ' + err.message);
+            }
+        });
+
+        function parseCameraData(text) {
+            const lines = text.trim().split('\n');
+            const cameras = [];
+
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].trim();
+
+                if (line.startsWith('#') || line.length === 0) continue;
+
+                if (line.toLowerCase().includes('camera') || line.toLowerCase().includes('image')) {
+                    const cameraNum = parseInt(line.match(/\d+/)?.[0] || cameras.length);
+                    const matrixLines = [];
+
+                    for (let j = 1; j <= 3 && i + j < lines.length; j++) {
+                        const matLine = lines[i + j].trim();
+                        if (matLine && !matLine.startsWith('#')) {
+                            matrixLines.push(matLine);
+                        }
+                    }
+
+                    if (matrixLines.length === 3) {
+                        const R = [];
+                        const T = [];
+
+                        matrixLines.forEach(matLine => {
+                            const values = matLine.split(/[\s,]+/).map(v => parseFloat(v)).filter(v => !isNaN(v));
+                            if (values.length >= 4) {
+                                R.push([values[0], values[1], values[2]]);
+                                T.push(values[3]);
+                            }
+                        });
+
+                        if (R.length === 3 && T.length === 3) {
+                            cameras.push({ id: cameraNum, R, T });
+                            i += 3;
+                        }
+                    }
+                }
+            }
+
+            return cameras;
+        }
+
+        function createCameraFrustum(R, T, scale, color) {
+            const group = new THREE.Group();
+            const frustumSize = 0.3 * scale;
+            const frustumDepth = 0.5 * scale;
+
+            // 1. Calculate Camera Center in Original OpenCV Coordinates
+            // C_cv = -R^T @ T
+            const Rmat = new THREE.Matrix3();
+            Rmat.set(
+                R[0][0], R[0][1], R[0][2],
+                R[1][0], R[1][1], R[1][2],
+                R[2][0], R[2][1], R[2][2]
+            );
+            const RmatT = Rmat.clone().transpose();
+            const Tvec = new THREE.Vector3(T[0], T[1], T[2]);
+            const C_cv = Tvec.clone().applyMatrix3(RmatT).negate();
+
+            // 2. Apply the SAME transformation as the Point Cloud
+            // PLY loader does: x = -x, y = -y, z = z
+            const C = new THREE.Vector3(-C_cv.x, -C_cv.y, C_cv.z);
+
+            // 3. Apply the same offset as the point cloud (centering)
+            C.sub(modelCenter);
+
+            // 4. Transform Orientation Vectors
+            // We must flip X and Y components of these vectors to match the world flip
+            const viewDir = new THREE.Vector3(-R[2][0], -R[2][1], R[2][2]).normalize();
+            const right = new THREE.Vector3(-R[0][0], -R[0][1], R[0][2]).normalize();
+            const up = new THREE.Vector3(-R[1][0], -R[1][1], R[1][2]).normalize();
+
+            const corners = [
+                C.clone(), // apex at camera center
+                C.clone().add(viewDir.clone().multiplyScalar(frustumDepth))
+                    .add(right.clone().multiplyScalar(-frustumSize))
+                    .add(up.clone().multiplyScalar(-frustumSize)),
+                C.clone().add(viewDir.clone().multiplyScalar(frustumDepth))
+                    .add(right.clone().multiplyScalar(frustumSize))
+                    .add(up.clone().multiplyScalar(-frustumSize)),
+                C.clone().add(viewDir.clone().multiplyScalar(frustumDepth))
+                    .add(right.clone().multiplyScalar(frustumSize))
+                    .add(up.clone().multiplyScalar(frustumSize)),
+                C.clone().add(viewDir.clone().multiplyScalar(frustumDepth))
+                    .add(right.clone().multiplyScalar(-frustumSize))
+                    .add(up.clone().multiplyScalar(frustumSize))
+            ];
+
+            const material = new THREE.LineBasicMaterial({ color: color });
+
+            // Lines from apex to corners
+            for (let i = 1; i <= 4; i++) {
+                const geometry = new THREE.BufferGeometry().setFromPoints([corners[0], corners[i]]);
+                const line = new THREE.Line(geometry, material);
+                group.add(line);
+            }
+
+            // Base rectangle
+            for (let i = 1; i <= 4; i++) {
+                const next = i === 4 ? 1 : i + 1;
+                const geometry = new THREE.BufferGeometry().setFromPoints([corners[i], corners[next]]);
+                const line = new THREE.Line(geometry, material);
+                group.add(line);
+            }
+
+            // Camera center sphere
+            const sphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.05 * scale, 8, 8),
+                new THREE.MeshBasicMaterial({ color: color })
+            );
+            sphere.position.copy(C);
+            group.add(sphere);
+
+            // View direction arrow
+            const arrow = new THREE.ArrowHelper(viewDir, C, frustumDepth * 1.5, color, frustumDepth * 0.3, frustumDepth * 0.2);
+            group.add(arrow);
+
+            return group;
+        }
+
+        document.getElementById('alignCamera').addEventListener('click', () => {
+            if (!cameraData || cameraData.length === 0) return;
+
+            const selectedIndex = parseInt(document.getElementById('cameraSelector').value);
+            alignToCamera(selectedIndex, true);
+        });
+
+        // Add camera tour functionality
+        document.getElementById('tourCameras').addEventListener('click', () => {
+            if (!cameraData || cameraData.length === 0) return;
+
+            if (isAnimating) {
+                // Cancel ongoing tour
+                animationCancelRequested = true;
+                document.getElementById('tourCameras').textContent = 'Tour All Cameras';
+                document.getElementById('tourCameras').classList.remove('btn-purple');
+                document.getElementById('tourCameras').style.background = '#8b5cf6';
+            } else {
+                // Start tour
+                startCameraTour();
+            }
+        });
+
+        async function startCameraTour() {
+            isAnimating = true;
+            animationCancelRequested = false;
+            document.getElementById('tourCameras').textContent = 'Stop Tour';
+            document.getElementById('tourCameras').style.background = '#dc2626';
+
+            for (let i = 0; i < cameraData.length; i++) {
+                if (animationCancelRequested) break;
+
+                // Update selector
+                document.getElementById('cameraSelector').value = i;
+
+                // Highlight current camera frustum
+                cameraFrustums.forEach((frustum, idx) => {
+                    frustum.traverse(obj => {
+                        if (obj.material) {
+                            if (idx === i) {
+                                obj.material.opacity = 1.0;
+                                obj.material.transparent = false;
+                            } else {
+                                obj.material.opacity = 0.3;
+                                obj.material.transparent = true;
+                            }
+                        }
+                    });
+                });
+
+                // Animate to camera
+                await alignToCamera(i, true);
+
+                // Wait at this camera
+                await sleep(2000);
+            }
+
+            // Reset frustum visibility
+            cameraFrustums.forEach(frustum => {
+                frustum.traverse(obj => {
+                    if (obj.material) {
+                        obj.material.opacity = 1.0;
+                        obj.material.transparent = false;
+                    }
+                });
+            });
+
+            isAnimating = false;
+            document.getElementById('tourCameras').textContent = 'Tour All Cameras';
+            document.getElementById('tourCameras').style.background = '#8b5cf6';
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        async function alignToCamera(cameraIndex, animate = false) {
+            if (!cameraData || !cameraData[cameraIndex]) return;
+
+            const cam = cameraData[cameraIndex];
+            const R = cam.R;
+            const T = cam.T;
+
+            // 1. Calculate Original C
+            const Rmat = new THREE.Matrix3();
+            Rmat.set(
+                R[0][0], R[0][1], R[0][2],
+                R[1][0], R[1][1], R[1][2],
+                R[2][0], R[2][1], R[2][2]
+            );
+            const RmatT = Rmat.clone().transpose();
+            const Tvec = new THREE.Vector3(T[0], T[1], T[2]);
+            const C_cv = Tvec.clone().applyMatrix3(RmatT).negate();
+
+            // 2. Apply Coordinate Flip (Match Point Cloud)
+            const C = new THREE.Vector3(-C_cv.x, -C_cv.y, C_cv.z);
+
+            // 3. Apply Offset (Match Point Cloud centering)
+            C.sub(modelCenter);
+
+            // 4. Apply Orientation Flip
+            const viewDir = new THREE.Vector3(-R[2][0], -R[2][1], R[2][2]).normalize();
+
+            // Position viewer AT the camera center (POV mode)
+            const targetPos = C.clone();
+            const lookAt = C.clone().add(viewDir.clone().multiplyScalar(10));
+
+            if (animate) {
+                // Smooth animation
+                const startPos = camera.position.clone();
+                const startTarget = new THREE.Vector3(0, 0, 0);
+                camera.getWorldDirection(startTarget);
+                startTarget.multiplyScalar(10).add(camera.position);
+
+                const duration = 500; // ms
+                const startTime = Date.now();
+
+                return new Promise((resolve) => {
+                    function animateStep() {
+                        if (animationCancelRequested) {
+                            resolve();
+                            return;
+                        }
+
+                        const elapsed = Date.now() - startTime;
+                        const t = Math.min(elapsed / duration, 1);
+
+                        // Ease in-out
+                        const eased = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+
+                        camera.position.lerpVectors(startPos, targetPos, eased);
+
+                        const currentLookAt = new THREE.Vector3();
+                        currentLookAt.lerpVectors(startTarget, lookAt, eased);
+                        camera.lookAt(currentLookAt);
+
+                        if (t < 1) {
+                            requestAnimationFrame(animateStep);
+                        } else {
+                            resolve();
+                        }
+                    }
+                    animateStep();
+                });
+            } else {
+                // Instant jump
+                camera.position.copy(targetPos);
+                camera.lookAt(lookAt);
+            }
+        }
+
+        // Image upload
+        document.getElementById('imageFile').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                document.getElementById('refImage').src = event.target.result;
+                document.getElementById('reference-image').classList.add('visible');
+            };
+            reader.readAsDataURL(file);
+        });
+
+        document.getElementById('closeImage').addEventListener('click', () => {
+            document.getElementById('reference-image').classList.remove('visible');
+        });
+
+        // UI Controls
+        document.getElementById('resetCamera').addEventListener('click', () => {
+            if (pointCloud) {
+                const radius = pointCloud.geometry.boundingSphere.radius;
+                const distance = radius * 2.5;
+                camera.position.set(distance, distance * 0.5, distance);
+                camera.lookAt(0, 0, 0);
+            }
+        });
+
+        document.getElementById('pointSize').addEventListener('input', (e) => {
+            const value = parseFloat(e.target.value);
+            document.getElementById('pointSizeValue').textContent = value.toFixed(1);
+            if (pointCloud) {
+                pointCloud.material.size = value / 100;
+            }
+        });
+
+        document.querySelectorAll('.color-option').forEach(option => {
+            option.addEventListener('click', () => {
+                document.querySelectorAll('.color-option').forEach(o => o.classList.remove('active'));
+                option.classList.add('active');
+                const color = option.dataset.color;
+                scene.background = new THREE.Color(color);
+            });
+        });
+
+        document.getElementById('showGrid').addEventListener('change', (e) => {
+            gridHelper.visible = e.target.checked;
+        });
+
+        document.getElementById('showAxes').addEventListener('change', (e) => {
+            axesHelper.visible = e.target.checked;
+        });
+
+        document.getElementById('showCameras').addEventListener('change', (e) => {
+            cameraFrustums.forEach(f => f.visible = e.target.checked);
+        });
+
+        // Screenshot functionality
+        document.getElementById('screenshotBtn').addEventListener('click', () => {
+            // Render one frame to ensure canvas is up to date
+            renderer.render(scene, camera);
+
+            // Get canvas data
+            const canvas = renderer.domElement;
+            const dataURL = canvas.toDataURL('image/png');
+
+            // Create download link
+            const link = document.createElement('a');
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+            link.download = `pointcloud_screenshot_${timestamp}.png`;
+            link.href = dataURL;
+            link.click();
+        });
+
+        function showError(message) {
+            const errorEl = document.getElementById('error');
+            errorEl.textContent = message;
+            errorEl.classList.add('visible');
+            setTimeout(() => errorEl.classList.remove('visible'), 5000);
+        }
+
+        // Initialize on load
+        initScene();
+    </script>
+</body>
+
+</html>
